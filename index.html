@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meus flashcards</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@600;800&display=swap">
+<style>
+body{margin:0}
+[hidden]{display:none!important}
+/* layout: cabeçalho, mesa de estudo (cartão grande), depois criar cartão + lista; uma coluna no celular */
+:root{--bg:#e9eef4;--card:#fff;--fg:#17243a;--mut:#52617a;--line:#c7d2e0;--accent:#2453c9;--onaccent:#fff;--margin:#d8485a;--rule:#dbe6f5;--bad:#b4233a;--mid:#8a5a00;--good:#1d6b41;
+--display:"Bricolage Grotesque",system-ui,sans-serif;--body:"Atkinson Hyperlegible",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1622;--card:#19233a;--fg:#e6ecf7;--mut:#9fadc6;--line:#33415e;--accent:#8fb0ff;--onaccent:#0f1622;--margin:#e8707e;--rule:#263352;--bad:#ff8c9c;--mid:#f0bd5a;--good:#74d3a0;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1622;--card:#19233a;--fg:#e6ecf7;--mut:#9fadc6;--line:#33415e;--accent:#8fb0ff;--onaccent:#0f1622;--margin:#e8707e;--rule:#263352;--bad:#ff8c9c;--mid:#f0bd5a;--good:#74d3a0;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--body)}
+.wrap{max-width:980px;margin:0 auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:24px}
+h1,h2{font-family:var(--display);margin:0;line-height:1.15;text-wrap:balance}
+h1{font-size:2rem;font-weight:800}h2{font-size:1.25rem}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:end}
+.mut{color:var(--mut);font-size:.9rem;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,input,select,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:9px 14px}
+input,textarea{width:100%}
+textarea{resize:vertical;min-height:76px}
+button{cursor:pointer;font-weight:700}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.study{display:grid;gap:14px}
+.flash{position:relative;min-height:260px;width:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;padding:56px 32px 32px 56px;text-align:center;border-radius:10px;border:1px solid var(--line);
+background:linear-gradient(90deg,transparent 36px,var(--margin) 36px,var(--margin) 38px,transparent 38px),repeating-linear-gradient(var(--card) 0 31px,var(--rule) 31px 32px);box-shadow:0 6px 18px rgb(10 20 50/.12)}
+.flash .tag{position:absolute;top:14px;left:56px;right:16px;text-align:left;color:var(--mut);font-size:.85rem}
+.q,.a{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-width:100%}
+.q{font-size:1.5rem;font-weight:700}.a{font-size:1.25rem;border-top:2px dashed var(--line);padding-top:16px;width:100%}
+.rates{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rates button{padding:8px 4px}.rates small{display:block;font-weight:400;color:var(--mut)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px;align-items:start}
+@media (max-width:720px){.cols{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:12px;min-width:0}
+label{display:grid;gap:4px;font-weight:700;font-size:.9rem}
+summary{cursor:pointer;font-weight:700}
+ul{list-style:none;margin:0;padding:0;max-height:520px;overflow:auto}
+li{display:flex;gap:10px;justify-content:space-between;border-top:1px solid var(--line);padding:10px 2px}
+li div:first-child{min-width:0;overflow-wrap:anywhere}
+li .row{flex-wrap:nowrap;align-self:start}li button{padding:4px 10px;font-size:.85rem}
+.danger{color:var(--bad)}
+#msg{min-height:1.5em}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div><h1>Meus flashcards</h1><p class="mut" id="where">Carregando seus cartões…</p></div>
+ <label>Baralho<select id="deckSel"></select></label>
+</header>
+
+<div class="row">
+ <button class="primary" id="printBtn">Imprimir flashcards (PDF)</button>
+ <button id="listBtn">Gerar PDF em lista</button>
+ <button id="impBtn">Importar flashcards de PDF</button><input type="file" id="impFile" accept=".pdf,application/pdf" multiple hidden>
+ <p class="mut" id="msg" role="status">Para imprimir: abra o PDF e use frente e verso, virando na borda longa.</p>
+</div>
+
+<section class="study" aria-label="Revisão">
+ <div class="row"><h2>Revisão</h2><p class="mut" id="stats"></p></div>
+ <div class="flash" id="flash"><span class="tag" id="tag"></span><p class="q" id="q"></p><p class="a" id="a" hidden></p></div>
+ <div class="row"><button class="primary" id="showBtn" hidden>Mostrar resposta</button><button id="allBtn" hidden>Revisar todos agora</button><button id="exBtn" hidden>Adicionar cartões de exemplo</button></div>
+ <div class="rates" id="rates" hidden></div>
+</section>
+
+<div class="cols">
+ <section class="panel">
+  <h2 id="formTitle">Novo cartão</h2>
+  <form id="form" class="panel" style="border:0;padding:0">
+   <label>Baralho<input id="fDeck" list="decks" maxlength="60" placeholder="Ex.: Biologia"></label><datalist id="decks"></datalist>
+   <label>Frente (pergunta)<textarea id="fFront" maxlength="500" required></textarea></label>
+   <label>Verso (resposta)<textarea id="fBack" maxlength="500" required></textarea></label>
+   <div class="row"><button class="primary" id="saveBtn">Salvar cartão</button><button type="button" id="cancelBtn" hidden>Cancelar</button></div>
+  </form>
+  <details><summary>Adicionar vários de uma vez</summary>
+   <p class="mut">Um cartão por linha, no formato <b>pergunta ; resposta</b>. Vão para o baralho escrito acima.</p>
+   <textarea id="bulk" aria-label="Cartões, um por linha"></textarea>
+   <button id="bulkBtn">Importar cartões</button>
+  </details>
+ </section>
+ <section class="panel">
+  <h2>Cartões salvos</h2>
+  <input id="search" type="search" placeholder="Buscar" aria-label="Buscar cartões">
+  <ul id="list"></ul>
+ </section>
+</div>
+<footer style="text-align:center;font-size:10px;color:var(--mut)"><span style="opacity:.45">© Direitos reservados Elifas Silva Brito</span> · <a id="insta" href="https://www.instagram.com/elifas_silvaa/" target="_blank" rel="noopener noreferrer" aria-label="Instagram de Elifas Silva Brito" title="Instagram" style="color:inherit;text-decoration:none;font-size:13px;opacity:.45;display:inline-block;padding:4px 8px;vertical-align:middle"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/brands.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/fontawesome.min.js"></script>
+<script>if(!window.FontAwesome)document.getElementById('insta').textContent='insta'</script>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), KEY='meus-flashcards', DAY=864e5;
+let cards=[], col=null, downloads=null, ready=false, editing=null, current=null, shown=false, again=false, pendingDel=null;
+const say=t=>$('msg').textContent=t;
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+/* armazenamento: conta do claude.ai quando disponível, senão este navegador */
+function loadLocal(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch{return[]}}
+async function put(c){
+  const {id,...data}=c;
+  if(col){await col.doc(id).set(data);return}
+  const i=cards.findIndex(x=>x.id===id); i<0?cards.push(c):cards[i]=c; persist();
+}
+async function remove(id){
+  if(col){await col.doc(id).delete();return}
+  cards=cards.filter(x=>x.id!==id); persist();
+}
+function persist(){
+  try{localStorage.setItem(KEY,JSON.stringify(cards))}catch{say('Este navegador não deixou salvar. Gere o PDF para não perder os cartões.')}
+  render();
+}
+async function safe(fn){try{await fn();return true}catch(e){say('Não foi possível salvar ('+(e.code||e.message)+'). Tente de novo.');return false}}
+
+async function boot(){
+  const use=n=>window.claude?window.claude.use(n):Promise.resolve(null);
+  use('downloads').then(d=>downloads=d);
+  const [db,user]=await Promise.all([use('db'),use('user')]);
+  const uid=user?await user.id():null;
+  if(db&&uid){
+    col=db.collection('data/users/'+uid);
+    const slow=setTimeout(()=>$('where').textContent='Ainda sem conexão com seus cartões salvos.',10000);
+    col.onSnapshot(s=>{
+      cards=s.docs.map(d=>({id:d.id,...d.data()})); ready=true;
+      if(!s.metadata.fromCache){clearTimeout(slow);$('where').textContent='Salvos automaticamente na sua conta.'}
+      render();
+    },()=>{clearTimeout(slow);$('where').textContent='Não foi possível carregar os cartões salvos.'});
+  }else{
+    cards=loadLocal(); ready=true;
+    $('where').textContent='Salvos somente neste navegador.'; render();
+  }
+}
+
+/* revisão */
+const deckName=c=>c.deck||'Geral';
+const inDeck=()=>cards.filter(c=>!$('deckSel').value||deckName(c)===$('deckSel').value).sort((a,b)=>a.created-b.created);
+function next(r,c){
+  let {interval=0,ease=2.5,reps=0}=c;
+  if(r===0)return{interval:0,ease:Math.max(1.3,ease-.2),reps:0,due:Date.now()+6e4};
+  if(r===1){interval=Math.max(1,Math.round(interval*1.2));ease=Math.max(1.3,ease-.15)}
+  else if(r===2)interval=reps===0?1:reps===1?3:Math.round(interval*ease);
+  else{interval=reps===0?4:Math.round(Math.max(interval,1)*ease*1.3);ease+=.15}
+  interval=Math.min(interval,3650);
+  return{interval,ease,reps:reps+1,due:Date.now()+interval*DAY};
+}
+function renderStudy(){
+  const all=inDeck(), now=Date.now();
+  const due=all.filter(c=>again||c.due<=now).sort((a,b)=>a.due-b.due);
+  if(!due.some(c=>c.id===current)){current=due[0]?.id??null;shown=false}
+  const c=due.find(c=>c.id===current);
+  $('stats').textContent=all.length?`${all.length} cartão(ões), ${due.length} para revisar`:'';
+  $('tag').textContent=c?deckName(c):'';
+  $('q').textContent=c?c.front:!ready?'Carregando…':all.length?'Revisão em dia. Volte mais tarde ou revise todos agora.':'Nenhum cartão ainda. Crie o primeiro no formulário abaixo.';
+  $('a').textContent=c?c.back:'';
+  $('a').hidden=!(c&&shown); $('showBtn').hidden=!c||shown; $('rates').hidden=!(c&&shown);
+  $('allBtn').hidden=!!c||!all.length; $('exBtn').hidden=!ready||cards.length>0;
+  if(c&&shown){
+    $('rates').replaceChildren(...['Errei','Difícil','Bom','Fácil'].map((n,i)=>{
+      const b=document.createElement('button'),s=document.createElement('small'),d=next(i,c).interval;
+      b.textContent=n; b.style.color=`var(--${['bad','mid','good','accent'][i]})`;
+      s.textContent=i===0?'agora':d+(d===1?' dia':' dias'); b.append(s); b.onclick=()=>rate(i); return b;
+    }));
+  }
+}
+let rating=false;
+async function rate(i){
+  const c=cards.find(x=>x.id===current); if(!c||rating)return; rating=true;
+  const upd={...c,...next(i,c)};
+  if(i===0)upd.due=Date.now();   // volta para o fim da fila
+  else again=again&&inDeck().length>1;
+  const following=inDeck().filter(x=>x.id!==c.id&&(again||x.due<=Date.now())).sort((a,b)=>a.due-b.due)[0];
+  current=following?.id??(i===0?c.id:null); shown=false;
+  await safe(()=>put(upd)); rating=false; render();
+}
+function flip(){if(current){shown=true;renderStudy()}}
+$('showBtn').onclick=flip; $('flash').onclick=flip;
+$('allBtn').onclick=()=>{again=true;render()};
+addEventListener('keydown',e=>{
+  if(e.target.closest('input,textarea,select,button,summary'))return;
+  if(e.code==='Space'){e.preventDefault();flip()}
+  else if(shown&&'1234'.includes(e.key))rate(+e.key-1);
+});
+
+/* lista e formulário */
+function renderList(){
+  const sel=$('deckSel').value, decks=[...new Set(cards.map(deckName))].sort((a,b)=>a.localeCompare(b,'pt'));
+  $('deckSel').replaceChildren(new Option('Todos os baralhos',''),...decks.map(d=>new Option(d,d)));
+  $('deckSel').value=decks.includes(sel)?sel:'';
+  $('decks').replaceChildren(...decks.map(d=>new Option(d)));
+  const term=$('search').value.toLowerCase();
+  const rows=inDeck().filter(c=>(c.front+' '+c.back).toLowerCase().includes(term));
+  $('list').replaceChildren(...rows.map(c=>{
+    const li=document.createElement('li'),t=document.createElement('div'),f=document.createElement('b'),k=document.createElement('div'),r=document.createElement('div');
+    f.textContent=c.front; k.textContent=c.back; k.className='mut'; t.append(f,k); r.className='row';
+    const e=document.createElement('button'),x=document.createElement('button');
+    e.textContent='Editar'; e.onclick=()=>edit(c);
+    x.textContent=pendingDel===c.id?'Confirmar':'Excluir'; x.className='danger';
+    x.onclick=async()=>{if(pendingDel!==c.id){pendingDel=c.id;renderList();return}pendingDel=null;if(editing===c.id)edit(null);await safe(()=>remove(c.id))};
+    r.append(e,x); li.append(t,r); return li;
+  }));
+}
+function render(){renderList();renderStudy()}
+function edit(c){
+  editing=c?.id??null;
+  $('fDeck').value=c?deckName(c):$('fDeck').value;
+  $('fFront').value=c?.front??''; $('fBack').value=c?.back??'';
+  $('formTitle').textContent=c?'Editar cartão':'Novo cartão'; $('cancelBtn').hidden=!c;
+  if(c)$('fFront').focus();
+}
+$('cancelBtn').onclick=()=>edit(null);
+const make=(deck,front,back,n=0)=>({id:newId(),deck,front,back,created:Date.now()+n,due:Date.now(),interval:0,ease:2.5,reps:0});
+$('form').onsubmit=async e=>{
+  e.preventDefault(); if(!ready)return;
+  const deck=$('fDeck').value.trim()||'Geral', front=$('fFront').value.trim(), back=$('fBack').value.trim();
+  if(!front||!back)return say('Preencha a frente e o verso.');
+  const old=cards.find(c=>c.id===editing);
+  $('saveBtn').disabled=true;
+  if(await safe(()=>put(old?{...old,deck,front,back}:make(deck,front,back)))){edit(null);say('Cartão salvo.')}
+  $('saveBtn').disabled=false; render();
+};
+async function addMany(list){
+  let n=0;
+  for(const [deck,f,b] of list){ if(!await safe(()=>put(make(deck,f,b,n))))break; n++ }
+  return n;
+}
+$('bulkBtn').onclick=async()=>{
+  if(!ready)return;
+  const deck=$('fDeck').value.trim()||'Geral', ok=[], bad=[];
+  for(const line of $('bulk').value.split('\n')){
+    if(!line.trim())continue;
+    const i=line.search(/[;\t]/), f=line.slice(0,i).trim(), b=line.slice(i+1).trim();
+    i>0&&f&&b?ok.push([deck,f.slice(0,500),b.slice(0,500)]):bad.push(line);
+  }
+  $('bulkBtn').disabled=true;
+  const n=await addMany(ok);
+  $('bulk').value=[...ok.slice(n).map(x=>x[1]+' ; '+x[2]),...bad].join('\n');
+  $('bulkBtn').disabled=false;
+  say(`${n} cartão(ões) importado(s).`+(bad.length?' As linhas sem ";" ficaram na caixa.':''));
+};
+$('exBtn').onclick=async()=>{
+  $('exBtn').disabled=true;
+  await addMany([['Exemplo','Qual é a capital do Ceará?','Fortaleza'],['Exemplo','Quanto é 7 × 8?','56'],['Exemplo','Qual organela produz a maior parte do ATP?','Mitocôndria']]);
+  $('exBtn').disabled=false;
+};
+$('deckSel').onchange=()=>{again=false;current=null;render()};
+$('search').oninput=renderList;
+
+/* PDF: cada página é desenhada num canvas, assim qualquer acento ou símbolo sai certo */
+const W=1240,H=1754,FONT='"Atkinson Hyperlegible", sans-serif';
+function page(){const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#000';g.textBaseline='top';return[cv,g]}
+function wrap(g,text,max){
+  const out=[];
+  for(const par of text.split('\n')){
+    let line='';
+    for(const word of par.split(' ')){
+      const t=line?line+' '+word:word;
+      if(g.measureText(t).width<=max){line=t;continue}
+      if(line){out.push(line);line=''}
+      for(const ch of word){ if(g.measureText(line+ch).width>max){out.push(line);line=''} line+=ch }
+    }
+    out.push(line);
+  }
+  return out;
+}
+function printPages(list){
+  const pages=[],cw=560,ch=408,x0=60,y0=61;
+  for(let p=0;p<list.length;p+=8){
+    for(const side of ['front','back']){
+      const [cv,g]=page();
+      list.slice(p,p+8).forEach((c,i)=>{
+        const col_=side==='front'?i%2:1-i%2, x=x0+col_*cw, y=y0+Math.floor(i/2)*ch;
+        g.setLineDash([10,8]);g.strokeStyle='#999';g.strokeRect(x,y,cw,ch);
+        g.fillStyle='#666';g.textAlign='left';g.font='20px '+FONT;
+        g.fillText((side==='front'?'Pergunta':'Resposta')+' · '+deckName(c).slice(0,35),x+24,y+18);
+        let size=38,lines;
+        do{g.font=(side==='front'?'bold ':'')+size+'px '+FONT;lines=wrap(g,c[side],cw-60);size-=2}while(lines.length*(size+2)*1.25>ch-90&&size>=6);
+        const lh=(size+2)*1.25; g.fillStyle='#000';g.textAlign='center';
+        lines.forEach((l,n)=>g.fillText(l,x+cw/2,y+55+(ch-75-lines.length*lh)/2+n*lh));
+      });
+      pages.push(cv);
+    }
+  }
+  return pages;
+}
+function listPages(list){
+  const pages=[];let cv,g,y;
+  const fresh=()=>{[cv,g]=page();pages.push(cv);y=100};
+  const write=(text,font,lh,x=100)=>{g.font=font;for(const l of wrap(g,text,W-100-x)){if(y+lh>H-100){fresh();g.font=font}g.fillText(l,x,y);y+=lh}};
+  fresh(); write('Meus flashcards','bold 48px '+FONT,80);
+  const sorted=[...list].sort((a,b)=>deckName(a).localeCompare(deckName(b),'pt'));
+  let deck,n=0;
+  for(const c of sorted){
+    if(y>H-280)fresh();
+    if(deckName(c)!==deck){deck=deckName(c);y+=16;write(deck,'bold 34px '+FONT,56)}
+    write(++n+'. '+c.front,'bold 26px '+FONT,36);
+    write(c.back,'26px '+FONT,36,140); y+=22;
+  }
+  return pages;
+}
+async function exportPdf(build,filename){
+  const list=inDeck();
+  if(!list.length)return say('Crie pelo menos um cartão antes de gerar o PDF.');
+  if(!window.jspdf)return say('O gerador de PDF não carregou. Verifique a internet e recarregue a página.');
+  $('printBtn').disabled=$('listBtn').disabled=true; say('Gerando PDF…');
+  try{
+    await Promise.race([Promise.all([document.fonts.load('26px '+FONT),document.fonts.load('bold 26px '+FONT)]),new Promise(r=>setTimeout(r,2000))]);
+    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
+    build(list).forEach((cv,i)=>{if(i)doc.addPage();doc.addImage(cv.toDataURL('image/jpeg',.9),'JPEG',0,0,210,297)});
+    // cópia dos cartões guardada dentro do PDF, para o botão de importar
+    const bytes=new TextEncoder().encode(JSON.stringify(list.map(({id,...c})=>c)));
+    let bin=''; for(const x of bytes)bin+=String.fromCharCode(x);
+    doc.setProperties({title:'Meus flashcards',subject:'MFC1:'+btoa(bin)+':FIM'});
+    if(window.claude){
+      if(!downloads)return say('O download não está disponível nesta tela. Abra a página no navegador, logado na sua conta.');
+      await downloads.save({filename,data:doc.output('blob')});
+    }else doc.save(filename);
+    say(`PDF com ${list.length} cartão(ões) gerado.`);
+  }catch(e){say(e.code==='declined'?'Download cancelado.':'Não foi possível gerar o PDF ('+(e.code||e.message)+').')}
+  finally{$('printBtn').disabled=$('listBtn').disabled=false}
+}
+$('printBtn').onclick=()=>exportPdf(printPages,'flashcards-para-imprimir.pdf');
+$('listBtn').onclick=()=>exportPdf(listPages,'flashcards-lista.pdf');
+/* importar: lê a cópia dos cartões que vai dentro dos PDFs gerados aqui */
+async function readPdf(file){
+  const m=(await file.text()).match(/MFC1:([A-Za-z0-9+\/=]+):FIM/);
+  if(!m)return null;
+  try{
+    const list=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]),x=>x.charCodeAt(0))));
+    return Array.isArray(list)?list.filter(c=>c&&typeof c.front==='string'&&typeof c.back==='string'):null;
+  }catch{return null}
+}
+const keyOf=c=>JSON.stringify([deckName(c),c.front,c.back]);
+$('impBtn').onclick=()=>$('impFile').click();
+$('impFile').onchange=async()=>{
+  const files=[...$('impFile').files]; $('impFile').value='';
+  if(!ready)return say('Aguarde os cartões carregarem e tente de novo.');
+  $('impBtn').disabled=true; say('Importando…');
+  const have=new Set(cards.map(keyOf)), bad=[]; let added=0, skipped=0, failed=false;
+  const num=(v,d)=>Number.isFinite(v)?v:d;
+  for(const file of files){
+    const list=await readPdf(file);
+    if(!list){bad.push(file.name);continue}
+    for(const c of list){
+      const base=make(String(c.deck||'Geral').slice(0,60),c.front.slice(0,500),c.back.slice(0,500),added);
+      if(have.has(keyOf(base))){skipped++;continue}
+      for(const k of ['created','due','interval','ease','reps'])base[k]=num(c[k],base[k]);
+      if(!await safe(()=>put(base))){failed=true;break}
+      have.add(keyOf(base)); added++;
+    }
+    if(failed)break;
+  }
+  $('impBtn').disabled=false; render();
+  if(!failed)say(`${added} cartão(ões) importado(s).`+(skipped?` ${skipped} já existiam.`:'')+(bad.length?` Sem cartões para importar em: ${bad.join(', ')}. Só funcionam PDFs gerados por este site a partir de agora.`:''));
+};
+render(); boot();
+</script>
+</body>
+</html>
